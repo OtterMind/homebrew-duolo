@@ -1,6 +1,6 @@
 cask "duolo" do
-  version "0.2.15"
-  sha256 "cd4114db8797357adc377094ca79750b5a869a3d18fe535404fb99ec004794d9"
+  version "0.2.17"
+  sha256 "9d27707fc9af2a32b2dbe11a5291ffb4b1d5321138e09fd685803d2dd09ecdde"
 
   url "https://github.com/OtterMind/duolo/releases/download/v#{version}/Duolo_#{version}_universal.dmg"
   name "Duolo"
@@ -17,6 +17,8 @@ cask "duolo" do
   depends_on macos: :monterey
 
   app "Duolo.app"
+  # The app acts as the command line when run as `duolo`.
+  binary "#{appdir}/Duolo.app/Contents/MacOS/Duolo", target: "duolo"
 
   # Only with `brew uninstall --zap`: also removes tasks, settings and accounts.
   zap trash: [
