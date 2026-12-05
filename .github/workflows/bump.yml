@@ -1,0 +1,55 @@
+name: Bump cask
+
+# Follows OtterMind/duolo's latest published release: updates the version and checksum in Casks/duolo.rb.
+# From 0.2.16 on the app works as the `duolo` command when linked under that name, so the cask links it then.
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update the cask to the latest release
+        run: |
+          set -euo pipefail
+          release=$(gh api repos/OtterMind/duolo/releases/latest)
+          tag=$(jq -r .tag_name <<<"$release")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "skip $tag"; exit 0; }
+          version=${tag#v}
+          dmg="Duolo_${version}_universal.dmg"
+          digest=$(jq -r --arg n "$dmg" '.assets[] | select(.name == $n) | .digest // empty' <<<"$release")
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            curl -fsSL -o "$RUNNER_TEMP/$dmg" "https://github.com/OtterMind/duolo/releases/download/$tag/$dmg"
+            digest="sha256:$(sha256sum "$RUNNER_TEMP/$dmg" | cut -d ' ' -f 1)"
+          fi
+          VERSION=$version SHA=${digest#sha256:} python3 - <<'PY'
+          import os, re, pathlib
+          p = pathlib.Path("Casks/duolo.rb")
+          s = p.read_text()
+          v = os.environ["VERSION"]
+          s, n1 = re.subn(r'(?m)^  version "[^"]+"$', f'  version "{v}"', s)
+          s, n2 = re.subn(r'(?m)^  sha256 "[0-9a-f]{64}"$', f'  sha256 "{os.environ["SHA"]}"', s)
+          assert n1 == 1 and n2 == 1, "unexpected cask layout"
+          link = '  binary "#{appdir}/Duolo.app/Contents/MacOS/Duolo", target: "duolo"\n'
+          if tuple(map(int, v.split("."))) >= (0, 2, 16) and link not in s:
+              s = s.replace('  app "Duolo.app"\n', '  app "Duolo.app"\n  # The app acts as the command line when run as `duolo`.\n' + link, 1)
+          p.write_text(s)
+          PY
+          ruby -c Casks/duolo.rb
+          if git diff --quiet; then echo "already at $version"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "duolo $version"
+          git push
