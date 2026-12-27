@@ -1,6 +1,6 @@
 cask "duolo" do
-  version "0.2.51"
-  sha256 "c0c7defc39b7183368fe80c7b2614f18f3020dfffb1fb0ffb116305c792fea91"
+  version "0.2.53"
+  sha256 "5b6743c99ff29afac3f8d8b2b26a184c14357a5c0ccecc336f4da10c37b2eff0"
 
   url "https://github.com/OtterMind/duolo/releases/download/v#{version}/Duolo_#{version}_universal.dmg"
   name "Duolo"
